@@ -1,0 +1,51 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none';base-uri 'none';form-action 'none'"><title>LocalAssist · Superior Data Science</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#193934;background:#f5f6f1;font:15px/1.6 system-ui}main,header{max-width:1130px;margin:auto;padding:0 24px}header,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{height:78px;border-bottom:1px solid #d9ded6}b{font-size:21px;letter-spacing:-.7px}small,.muted{color:#536962;font-size:13px}.push{margin-left:auto}h1{font:clamp(33px,5vw,54px)/1.1 Georgia;letter-spacing:-1.6px;margin:38px 0 10px}h2{font-size:18px;margin:0 auto 0 0}p{margin:0 0 18px}button,.btn,input,textarea{font:inherit;color:inherit;border-radius:9px;border:1px solid #d4ded6;padding:10px 14px;background:white}button,.btn{cursor:pointer;font-weight:600;font-size:14px}button:hover,.btn:hover,button.active{background:#e1f3e8;border-color:#659d86}.primary,.primary:hover{background:#116252;color:white;border-color:transparent}.primary:hover{background:#164c41}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}section{min-width:0;background:white;border:1px solid #dce3da;border-radius:18px;padding:23px;box-shadow:0 5px 15px #14362705}article{background:#f8f8f4;height:360px;overflow:auto;border-radius:10px;margin:15px 0;padding:18px;font:17px/1.65 Georgia;overflow-wrap:anywhere}article div{margin-bottom:14px}article span{font:12px monospace;color:#467569;margin-right:9px}mark,.hit{background:#fff0b7}.answer{border-bottom:1px solid #e0e6dd;padding:12px 0;overflow-wrap:anywhere}.cite{color:#116252;background:#ebf5ee;border:0;padding:3px 8px;margin:5px 0 0;font-size:12px}input{min-width:0;flex:1}form{display:flex;gap:6px;margin:18px 0 6px}#results{margin-top:12px}.tag{font:bold 11px system-ui;letter-spacing:1.4px;color:#116252}dialog{width:min(550px,94%);border:none;border-radius:16px}textarea{width:100%;height:245px}footer{padding-bottom:28px}#hint{font-size:13px;padding:4px 0;border:none;color:#186b59;text-align:left}svg{width:38px}@media(max-width:760px){.grid{grid-template-columns:1fr}article{height:245px}header,main{padding:0 14px}section{padding:16px}header small{display:none}button{padding:9px 10px}}
+</style>
+<header><svg viewBox="0 0 40 40" aria-hidden=true><rect width="40" height="40" rx="12" fill="#126452"/><path d="M9 12Q15 10 20 15Q25 10 31 12V28Q25 26 20 30Q15 26 9 28Z M20 15V30" stroke="#deffbc" fill="none" stroke-width="2"/></svg><b>LocalAssist</b><small>by Superior Data Science</small><button class=push id=save>↓ Save offline</button></header>
+<main><h1>Ask your document.</h1><p>Find answers and trace them to the original text. Your documents stay on this device.</p>
+<div class=line><button id=en>Load sample</button><button id=paste>Paste text</button><button id=open class=primary>↑ Open .txt</button><input hidden type=file id=file accept=".txt,.md,text/plain"><button id=clear>Clear</button></div>
+<div class=grid><section><div class=line><h2 id=title>Document</h2><small id=count></small></div><article id=doc></article><small>Text and Markdown · Up to 200 KB · No uploads</small></section>
+<section><div class=line><h2 id=heading>Reading assistant</h2><button id=summary>Summarize</button></div>
+<form><input aria-label="Question" id=q maxlength=300 required autocomplete=off placeholder="Ask a question…"><button id=ask class=primary>Ask ↗</button></form><button id=hint></button><div id=results aria-live=polite></div></section></div>
+<footer class=muted><p><a href="SDS-LocalAssist.zip" download style="color:#116252" id="download">Download demo source (.zip)</a></p><strong>Local prototype</strong> · Uses keyword ranking and extractive summaries. Answers are excerpts from the document. No cloud model or translation. Designed for English text. Sample information is fictional.</footer></main>
+<dialog><h2>Paste your document</h2><textarea aria-label="Document text" maxlength=200000></textarea><div class=line><button id=cancel>Cancel</button><button class=primary id=use>Read document</button></div></dialog>
+<script>
+if(location.protocol==="file:")document.querySelector("#download").hidden=true
+const sourceHTML='<!doctype html>'+document.documentElement.outerHTML
+const $=s=>document.querySelector(s),el=id=>$('#'+id)
+const samples=[
+['Community learning pass','The community learning pass gives local residents free access to books, computers and evening classes.\nResidents aged 16 or older can apply for a learning pass at the library desk.\nTo apply, bring a photo ID and proof of address. A digital utility bill is accepted as proof of address.\nEvening classes run on Tuesdays and Thursdays from 6 to 8 pm.\nThe pass is valid for one year. To renew your pass, visit the desk with your current card.\nLaptop loans are available for up to seven days.','What do I need to bring to apply?']]
+const stop=new Set('what when who where how why which does do is are was were will i my you your can could would should need to for in on a an with of the this it from as and at tell me about'.split(' '))
+function words(s){return [...new Set((s.normalize().toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]).filter(t=>!stop.has(t)).map(t=>t.replace(/([a-z]{4,})s$/,'$1')))]}
+let lines=[],tokens=[],freq
+function load(name,text,example='',idx=-1){
+lines=text.split(/\n+|(?<=[.!?।])\s+/u).map(x=>x.trim()).filter(Boolean)
+tokens=lines.map(words);freq=new Map
+for(let row of tokens)for(let w of row)freq.set(w,(freq.get(w)||0)+1)
+el('title').textContent=name;el('count').textContent=lines.length+(' passages')
+el('doc').replaceChildren();lines.forEach((s,i)=>{let d=document.createElement('div'),n=document.createElement('span');n.textContent=i+1;d.append(n,s);el('doc').append(d)})
+el('doc').scrollTop=0;el('q').value='';el('hint').hidden=!example;el('hint').textContent=example?('Try · ')+example:''
+el('hint').onclick=()=>{el('q').value=example;show(example)}
+el('q').placeholder='Ask a question…';el('ask').textContent='Ask ↗';el('summary').textContent='Summarize'
+;['en'].forEach((id,i)=>el(id).classList.toggle('active',i===idx));show()
+}
+function show(query=''){
+let r=el('results'),keys=words(query);r.replaceChildren();$('.hit')?.classList.remove('hit')
+let label=document.createElement('div');label.className='tag';label.textContent=query?('MATCHING PASSAGES'):('KEY SENTENCES');r.append(label)
+let ranked=tokens.map((ts,i)=>({i,s:ts.reduce((v,t)=>v+(query?(keys.includes(t)?Math.log(1+lines.length/freq.get(t)):0):Math.log(freq.get(t)+1)),0)/Math.sqrt(ts.length+4)+(query?0:1/(i+1))})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,3)
+if(!query)ranked.sort((a,b)=>a.i-b.i)
+if(!ranked.length)r.append(!lines.length?'Choose a sample or add text.':'No matching evidence. Try words from the document.')
+ranked.forEach(({i})=>{let d=document.createElement('div'),b=document.createElement('button');d.className='answer';b.className='cite';b.textContent=('Source ')+(i+1)+' ↗';b.onclick=()=>{$('.hit')?.classList.remove('hit');let item=el('doc').children[i];item.classList.add('hit');item.scrollIntoView({block:'center'})};d.append(lines[i],document.createElement('br'),b);r.append(d)})
+}
+$('form').onsubmit=e=>{e.preventDefault();show(el('q').value.trim())}
+el('summary').onclick=()=>{el('q').value='';show()}
+el('paste').onclick=()=>$('dialog').showModal()
+el('cancel').onclick=()=>{$('textarea').value='';$('dialog').close()}
+el('use').onclick=()=>{load('Pasted text',$('textarea').value);el('cancel').click()}
+el('clear').onclick=()=>{load('Document','');$('textarea').value=''}
+el('open').onclick=()=>el('file').click()
+el('file').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>200000||!/\.(txt|md)$/i.test(f.name))return alert('Choose a .txt or .md file under 200 KB.');load(f.name,await f.text())}
+el('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([sourceHTML],{type:'text/html;charset=utf-8'}));a.download='SDS-LocalAssist.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+;['en'].forEach((id,i)=>el(id).onclick=()=>load(...samples[i],i));el('en').click()
+</script></html>
