@@ -1,6 +1,6 @@
 # SDS LocalAssist
 
-[Try the English demo](https://sds-localassist.superior-dat-8053.chatgpt.site)
+[Try the English demo](https://linsasunny10-tech.github.io/SDS-LocalAssist/)
 
 A browser-based prototype for finding and checking passages in English documents. All document processing happens locally. No dependencies, API key, account, or build step are required.
 
